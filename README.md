@@ -1,3 +1,10 @@
+# Sude live
+
+Sude live is the "obfuscated version" of [Nord Stream from Synacktiv](https://github.com/synacktiv/nord-stream).
+What was done is changing the constants in the constants file to not let appear at any time on the victim's github the word "nord stream". YES! sometimes companies only rely on detecting words
+For more obfuscation  and to ensure it works fr your company check how the workflows are usually written
+
+
 # Nord Stream
 
 Nord Stream is a tool that allows you extract secrets stored inside CI/CD environments by deploying _malicious_ pipelines.
