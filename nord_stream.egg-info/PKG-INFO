@@ -1,0 +1,12 @@
+Metadata-Version: 2.4
+Name: nord-stream
+Version: 0.1.0
+Summary: CICD secrets exfiltration tool
+Author: @hugow, @0hexit
+License: GPL-3.0
+License-File: LICENSE
+Requires-Dist: docopt
+Requires-Dist: PyYAML
+Requires-Dist: requests
+Requires-Dist: rich
+Dynamic: license-file

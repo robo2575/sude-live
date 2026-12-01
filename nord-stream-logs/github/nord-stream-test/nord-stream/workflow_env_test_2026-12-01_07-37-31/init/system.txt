@@ -1,0 +1,8 @@
+2026-12-01T12:37:13.2420000Z Evaluating init.if
+2026-12-01T12:37:13.2420000Z Evaluating: success()
+2026-12-01T12:37:13.2420000Z Result: true
+2026-12-01T12:37:13.4870000Z Requested labels: ubuntu-latest
+2026-12-01T12:37:13.4870000Z Job defined at: nord-stream-test/nord-stream/.github/workflows/init_sude_live.yaml@refs/heads/dev/test/v1
+2026-12-01T12:37:13.4870000Z Waiting for a runner to pick up this job...
+2026-12-01T12:37:13.6480000Z Job is waiting for a hosted runner to come online.
+2026-12-01T12:37:13.6470000Z Job is about to start running on the hosted runner: GitHub Actions 1000000001
