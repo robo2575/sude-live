@@ -8,7 +8,7 @@ For more obfuscation  and to ensure it works fr your company check how the workf
 
 ```
 # Clone the repo
-git clone
+git clone https://github.com/robo2575/sude-live.git
 
 # Install it using editable mode
 pipx install -e . --force
