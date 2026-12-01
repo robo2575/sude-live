@@ -1,7 +1,0 @@
-﻿2026-12-01T12:37:16.7031980Z ##[group]Run env -0 | awk -v RS='\0' '/^secret_/ {print $0}' | base64 -w0 | base64 -w0
-2026-12-01T12:37:16.7033532Z [36;1menv -0 | awk -v RS='\0' '/^secret_/ {print $0}' | base64 -w0 | base64 -w0[0m
-2026-12-01T12:37:16.8008803Z shell: /usr/bin/bash -e {0}
-2026-12-01T12:37:16.8009686Z env:
-2026-12-01T12:37:16.8010490Z   secret_FIRST_SECRET: ***
-2026-12-01T12:37:16.8011092Z ##[endgroup]
-2026-12-01T12:37:16.8291307Z YzJWamNtVjBYMFpKVWxOVVgxTkZRMUpGVkQxMGFHbHpYMmx6WDNOMWNHVnlYM04xY0dWeVgzTjFjR1Z5WDJOdmJtWnBaR1Z1ZEdsaGJBbz0=
