@@ -1,0 +1,11 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+build/
+
+#custom
+nord-stream-logs/
+notes.md
+.vscode
+nord_stream.egg-info/
