@@ -4,6 +4,22 @@ Sude live is the "obfuscated version" of [Nord Stream from Synacktiv](https://gi
 What was done is changing the constants in the constants file to not let appear at any time on the victim's github the word "nord stream". YES! sometimes companies only rely on detecting words
 For more obfuscation  and to ensure it works fr your company check how the workflows are usually written
 
+## Installation
+
+```
+# Clone the repo
+git clone
+
+# Install it using editable mode
+pipx install -e . --force
+```
+
+## Modification
+
+If you want to modify the tool to add more features / obfuscations etc.. do so and then run the command
+```
+pipx install -e . --force
+```
 
 # Nord Stream
 
