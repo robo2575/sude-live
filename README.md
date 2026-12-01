@@ -1,7 +1,7 @@
 # Sude live
 
 Sude live is the "obfuscated version" of [Nord Stream from Synacktiv](https://github.com/synacktiv/nord-stream).
-What was done is changing the constants in the constants file to not let appear at any time on the victim's github the word "nord stream". YES! sometimes companies only rely on detecting words
+What was done is changing the constants in the constants file to not let appear at any time on the victim's github the word "nord stream". YES! sometimes companies only rely on detecting patterns.
 For more obfuscation  and to ensure it works fr your company check how the workflows are usually written
 
 ## Installation
