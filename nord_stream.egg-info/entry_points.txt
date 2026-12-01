@@ -1,2 +1,0 @@
-[console_scripts]
-nord-stream = nordstream.__main__:main
