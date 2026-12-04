@@ -1,3 +1,4 @@
+import random
 import subprocess
 from nordstream.utils.log import logger
 from nordstream.utils.constants import *
@@ -93,6 +94,29 @@ class Git:
         logger.verbose("Git delete remote.")
         return subprocess.Popen(
             f"git push -d origin {branch}",
+            shell=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+    @classmethod
+    def gitPushWarmupCommit(cls, branch):
+        """
+        Push a single innocuous commit so the remote branch exists before the
+        pipeline file is committed. Without this the branch creation and the
+        pipeline trigger are the same event.
+        """
+        logger.verbose("Creating remote branch with an initial commit")
+
+        fileName = random.choice(GIT_WARMUP_FILENAMES)
+        commitMsg = random.choice(GIT_WARMUP_COMMIT_MSGS)
+
+        cls.gitRunCommand(f"echo '# {randomString(8)}' > {fileName}")
+        cls.gitRunCommand(f"git add {fileName}")
+        cls.gitRunCommand(f"git commit -m '{commitMsg}'")
+
+        return subprocess.Popen(
+            f"git push origin {branch}",
             shell=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

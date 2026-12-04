@@ -11,6 +11,22 @@ GIT_EMAIL = "sude-live@localhost.com"
 GIT_ATTACK_COMMIT_MSG = "Test deployment"
 GIT_CLEAN_COMMIT_MSG = "Remove test deployment"
 
+# Warm-up commit: used to create the remote branch before the pipeline commit
+# so branch creation and pipeline trigger are two distinct events.
+GIT_WARMUP_COMMIT_MSGS = [
+    "wip",
+    "initial setup",
+    "chore: add notes",
+    "wip: scaffold",
+    "add local notes",
+]
+GIT_WARMUP_FILENAMES = [
+    "NOTES.md",
+    "TODO.md",
+    "notes.txt",
+    ".editorconfig",
+]
+
 # GITLAB constants
 COMPLETED_STATES = ["success", "failed", "canceled", "skipped"]
 

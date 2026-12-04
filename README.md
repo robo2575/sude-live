@@ -4,6 +4,104 @@ Sude live is the "obfuscated version" of [Nord Stream from Synacktiv](https://gi
 What was done is changing the constants in the constants file to not let appear at any time on the victim's github the word "nord stream". YES! sometimes companies only rely on detecting patterns.
 For more obfuscation  and to ensure it works fr your company check how the workflows are usually written
 
+Everything below `# Nord Stream` is upstream documentation and still applies. Only the GitHub code path differs
+from upstream; Azure DevOps and GitLab are untouched. See [CHANGES.md](CHANGES.md) for the full technical delta.
+
+## What changed
+
+### 1. Renamed constants
+
+`nordstream/utils/constants.py`, four values, all of them things the target can see:
+
+| Constant | Upstream | Here |
+|---|---|---|
+| `DEFAULT_BRANCH_NAME` | `dev_remote_ea5Eu/test/v1` | `dev/test/v1` |
+| `GIT_USER` | `nord-stream` | `sude-live` |
+| `GIT_EMAIL` | `nord-stream@localhost.com` | `sude-live@localhost.com` |
+| `DEFAULT_WORKFLOW_FILENAME` | `init_ZkITM.yaml` | `init_sude_live.yaml` |
+
+`OUTPUT_DIR` is still `nord-stream-logs`, on purpose: it's the local output folder on your machine and is
+never pushed anywhere.
+
+**Don't ship these defaults as-is.** They defeat a blocklist on the string `nord-stream`, nothing more — the
+commit author is still a single unique tool name that matches no employee. Per engagement, override them:
+`--user`, `--email` and `--branch-name` are CLI options; the workflow filename is a constant, edit it.
+
+### 2. Realistic timing (`--pace`)
+
+Renaming fixes *what* appears in the repo. It doesn't fix *when*. Upstream does the whole lifecycle in one
+sequence: a single push creates the branch **and** triggers the pipeline, then logs and branch are deleted
+seconds later. A branch whose first commit adds a `.github/workflows/` file and that disappears 20 seconds
+later is a machine, whatever it's called.
+
+With pacing the branch lifecycle is split into separate events, spread over a developer-like timeline:
+
+```
+push neutral commit  -> branch created
+    wait 3-15 min
+push workflow file   -> pipeline triggered
+    pipeline runs (status polling jittered +/-40%, no more fixed 15s cadence)
+    wait 1-5 min
+delete run logs
+    wait 10-60 min
+delete branch
+```
+
+The neutral commit is a `NOTES.md` / `TODO.md` / `.editorconfig` with a `wip`-style message, picked at random
+each run. Delays are drawn from a triangular distribution, not a uniform one, so the spread doesn't look
+generated either.
+
+This is **off by default** — without `--pace` the tool behaves exactly like upstream.
+
+## Usage (timing)
+
+```sh
+# ready-made profiles: fast / normal / slow
+nord-stream github --token "$GHP" --org myorg --repo myorg/myrepo --pace normal
+
+# explicit delays: branch created, pipeline pushed 10-40 min later,
+# branch deleted 1-3 h after the run
+nord-stream github --token "$GHP" --org myorg --repo myorg/myrepo \
+    --pace-warmup 10m-40m --pace-delete 1h-3h
+```
+
+| Option | Effect |
+|---|---|
+| `--pace <profile>` | `off` (default), `fast`, `normal`, `slow` |
+| `--pace-warmup <range>` | Branch creation -> pipeline commit |
+| `--pace-trigger <range>` | Between two consecutive pipeline runs |
+| `--pace-cleanup <range>` | Pipeline finished -> log cleanup |
+| `--pace-delete <range>` | Cleanup -> branch deletion |
+| `--no-warmup-commit` | Keep upstream's single push (branch and pipeline appear together) |
+
+Ranges accept `30s-3m`, `5m-30m`, `1h-3h` or a plain number of seconds. Any `--pace-*` option enables pacing
+on its own; the phases you don't set fall back to the `normal` profile.
+
+Profile defaults:
+
+| Phase | `fast` | `normal` | `slow` |
+|---|---|---|---|
+| Branch -> pipeline commit | 20s-90s | 3m-15m | 15m-60m |
+| Between runs | 5s-20s | 10s-60s | 30s-3m |
+| Before cleanup | 15s-60s | 1m-5m | 5m-15m |
+| Before branch deletion | 30s-3m | 10m-60m | 1h-4h |
+
+Two things to know:
+
+- **Ctrl-C** while waiting *before* a push aborts the run and cleans up immediately. While waiting *during*
+  cleanup it only shortens the wait — aborting there would leave the branch behind on the target.
+- Pacing applies **per repo, sequentially**. A whole org at `--pace slow` runs for days: use `--repo`, or
+  `fast`, for wide passes.
+
+## What this does not hide
+
+- **Deleting workflow logs is not a developer action.** It is the most detectable step and pacing doesn't
+  change that. It's upstream behaviour, `--no-clean` skips it.
+- **The org audit log keeps every event** — branch create/delete, workflow runs, log deletion. Pacing changes
+  how the timeline reads, not whether it exists.
+- **The generated workflow YAML is unchanged** and still echoes secrets in upstream's format. If the detection
+  looks at pipeline content rather than names, build your own with `--build-yaml` / `--yaml`.
+
 ## Installation
 
 ```

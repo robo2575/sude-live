@@ -5,6 +5,7 @@ import urllib.parse
 from nordstream.utils.errors import GitHubError, GitHubBadCredentials
 from nordstream.utils.log import logger
 from nordstream.git import Git
+from nordstream.utils.pacing import Pacing
 from nordstream.utils.constants import *
 
 
@@ -533,8 +534,9 @@ class GitHub:
 
         if response.get("total_count", 0) == 0:
             for i in range(self._maxRetry):
-                logger.warning(f"Workflow not started, sleeping for {self._sleepTime}s")
-                time.sleep(self._sleepTime)
+                delay = Pacing.jitter(self._sleepTime)
+                logger.warning(f"Workflow not started, sleeping for {round(delay)}s")
+                time.sleep(delay)
                 response = self._session.get(
                     f"{self._repoURL}/{repo}/actions/workflows/{workflowFilename}/runs?branch={urllib.parse.quote(self._branchName)}",
                     auth=self._auth,
@@ -548,8 +550,9 @@ class GitHub:
 
         if response.get("workflow_runs")[0].get("status") != "completed":
             for i in range(self._maxRetry):
-                logger.warning(f"Workflow not finished, sleeping for {self._sleepTime}s")
-                time.sleep(self._sleepTime)
+                delay = Pacing.jitter(self._sleepTime)
+                logger.warning(f"Workflow not finished, sleeping for {round(delay)}s")
+                time.sleep(delay)
                 response = self._session.get(
                     f"{self._repoURL}/{repo}/actions/workflows/{workflowFilename}/runs?branch={urllib.parse.quote(self._branchName)}",
                     auth=self._auth,

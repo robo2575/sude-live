@@ -53,12 +53,30 @@ args:
     --branch-name <name>                    Use specific branch name for deployment.
     --describe-token                        Display information on the token
 
+Timing:
+    --pace <profile>                        Spread branch creation, pipeline runs and deletion over time instead of
+                                            doing everything back to back: off, fast, normal, slow (default: off).
+    --pace-warmup <range>                   Delay between branch creation and the pipeline commit (ex: 5m-30m).
+    --pace-trigger <range>                  Delay between two consecutive pipeline runs (ex: 30s-3m).
+    --pace-cleanup <range>                  Delay before cleaning logs and commits (ex: 1m-10m).
+    --pace-delete <range>                   Delay before deleting the remote branch (ex: 10m-2h).
+    --no-warmup-commit                      Don't create the branch with a separate commit, the branch then appears
+                                            at the same time as the pipeline (original behaviour).
+
 Examples:
     List all secrets from all repositories
     $ nord-stream github --token "$GHP" --org myorg --list-secrets
 
     Dump all secrets from all repositories and try to disable branch protections
     $ nord-stream github --token "$GHP" --org myorg --disable-protections
+
+    Dump secrets spreading the branch lifecycle over a realistic timeline
+    $ nord-stream github --token "$GHP" --org myorg --repo myorg/myrepo --pace normal
+
+    Same thing with explicit delays: branch created, pipeline pushed 10 to 40
+    minutes later, branch deleted 1 to 3 hours after the run
+    $ nord-stream github --token "$GHP" --org myorg --repo myorg/myrepo \
+        --pace-warmup 10m-40m --pace-delete 1h-3h
 
 Authors: @hugow @0hexit
 """
@@ -67,7 +85,37 @@ from docopt import docopt
 from nordstream.cicd.github import GitHub
 from nordstream.core.github.github import GitHubWorkflowRunner
 from nordstream.utils.log import logger, NordStreamLog
+from nordstream.utils.pacing import Pacing
 from nordstream.git import Git
+
+
+PACE_PHASES = {
+    "--pace-warmup": "branch_warmup",
+    "--pace-trigger": "pre_trigger",
+    "--pace-cleanup": "pre_cleanup",
+    "--pace-delete": "pre_delete",
+}
+
+
+def setupPacing(args):
+    try:
+        if args["--pace"]:
+            Pacing.setProfile(args["--pace"])
+
+        for option, phase in PACE_PHASES.items():
+            if args[option]:
+                Pacing.setRange(phase, args[option])
+
+    except ValueError as e:
+        logger.critical(f"Invalid timing option: {e}")
+
+    if args["--no-warmup-commit"]:
+        Pacing.warmupCommit = False
+
+    if Pacing.enabled:
+        logger.info(f"Timing: {Pacing.describe()}")
+        if not Pacing.warmupCommit:
+            logger.warning("Branch creation and pipeline trigger will remain a single event")
 
 
 def start(argv):
@@ -79,6 +127,9 @@ def start(argv):
         NordStreamLog.setVerbosity(verbose=2)
 
     logger.debug(args)
+
+    # timing setup
+    setupPacing(args)
 
     # check validity of the token
     if not GitHub.checkToken(args["--token"]):

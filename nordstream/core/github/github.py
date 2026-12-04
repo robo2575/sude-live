@@ -15,6 +15,7 @@ from nordstream.core.github.display import *
 from nordstream.utils.errors import GitHubError, GitPushError, GitHubBadCredentials
 from nordstream.utils.log import logger, NordStreamLog
 from nordstream.utils.helpers import randomString
+from nordstream.utils.pacing import Pacing
 from nordstream.utils.constants import DEFAULT_WORKFLOW_FILENAME
 from nordstream.git import Git
 import subprocess
@@ -42,6 +43,8 @@ class GitHubWorkflowRunner:
     _branchAlreadyExists = False
     _pushedCommitsCount = 0
     _cleanLogs = True
+    _workflowRunCount = 0
+    _interrupted = False
 
     def __init__(self, cicd, env):
         self._cicd = cicd
@@ -376,6 +379,13 @@ class GitHubWorkflowRunner:
 
         workflowGenerator.writeFile(f".github/workflows/{self._workflowFilename}")
 
+        # space out consecutive runs, the first one is already delayed by the
+        # branch warm-up
+        if self._workflowRunCount > 0:
+            Pacing.wait("pre_trigger")
+
+        self._workflowRunCount += 1
+
         pushOutput = Git.gitPush(self._cicd.branchName)
         pushOutput.wait()
 
@@ -568,9 +578,40 @@ class GitHubWorkflowRunner:
             return False
         return True
 
-    def __clean(self, repo, cleanRemoteLogs=True):
+    def __createRemoteBranch(self):
+        """
+        When pacing is enabled, create the remote branch with a neutral commit
+        and let it sit for a while before the pipeline file is pushed. The
+        branch creation and the pipeline trigger then show up as two separate
+        events instead of one.
+        """
+
+        if not (Pacing.enabled and Pacing.warmupCommit):
+            return
+
+        if self._branchAlreadyExists:
+            logger.verbose("Remote branch already exists, skipping the initial commit")
+            return
+
+        pushOutput = Git.gitPushWarmupCommit(self._cicd.branchName)
+        pushOutput.wait()
+
+        if pushOutput.returncode != 0:
+            logger.error("Error when creating the remote branch:")
+            logger.raw(pushOutput.communicate()[1], logging.INFO)
+            raise GitPushError
+
+        self._pushedCommitsCount += 1
+        logger.info(f'Branch "{self._cicd.branchName}" created')
+
+        Pacing.wait("branch_warmup")
+
+    def __clean(self, repo, cleanRemoteLogs=True, paced=True):
 
         if self._pushedCommitsCount > 0:
+
+            if paced:
+                Pacing.wait("pre_cleanup", skippable=True)
 
             if cleanRemoteLogs:
                 logger.info("Cleaning logs.")
@@ -588,6 +629,9 @@ class GitHubWorkflowRunner:
             if self._branchAlreadyExists and self._cicd.branchName != self._cicd.defaultBranchName:
                 Git.gitUndoLastPushedCommits(self._cicd.branchName, self._pushedCommitsCount)
             else:
+                if paced:
+                    Pacing.wait("pre_delete", context=self._cicd.branchName, skippable=True)
+
                 if not self.__deleteRemoteBranch():
                     logger.info("Cleaning remote branch.")
                     # rm everything if we can't delete the branch (only leave one file otherwise it will try to rm the branch)
@@ -604,6 +648,8 @@ class GitHubWorkflowRunner:
             repoShortName = repo.split("/")[1]
             chdir(repoShortName)
             self._pushedCommitsCount = 0
+            self._workflowRunCount = 0
+            self._interrupted = False
             self._branchAlreadyExists = Git.gitRemoteBranchExists(self._cicd.branchName)
             Git.gitInitialization(self._cicd.branchName, branchAlreadyExists=self._branchAlreadyExists)
 
@@ -614,11 +660,14 @@ class GitHubWorkflowRunner:
                 if not self._forceDeploy:
                     protections = self.__checkAndDisableBranchProtectionRules(repo)
 
+                self.__createRemoteBranch()
+
                 self.__createWorkflowDir()
                 self.__dispatchWorkflow(repo)
 
             except KeyboardInterrupt:
-                pass
+                self._interrupted = True
+                logger.warning("Interrupted, cleaning up.")
 
             except Exception as e:
                 logger.error(f"Error: {e}")
@@ -627,7 +676,7 @@ class GitHubWorkflowRunner:
 
             finally:
 
-                self.__clean(repo, cleanRemoteLogs=self._cleanLogs)
+                self.__clean(repo, cleanRemoteLogs=self._cleanLogs, paced=not self._interrupted)
 
                 # if we are working with the default nord-stream branch we managed to
                 # delete the branch during the previous clean operation
@@ -698,7 +747,8 @@ class GitHubWorkflowRunner:
                     logger.exception(e)
             finally:
                 # don't clean remote logs as we didn't push any workflow here.
-                self.__clean(repo, cleanRemoteLogs=False)
+                # no pacing either, this is a read-only security check.
+                self.__clean(repo, cleanRemoteLogs=False, paced=False)
                 chdir("../")
                 subprocess.Popen(f"rm -rfd ./{repoShortName}", shell=True).wait()
 
